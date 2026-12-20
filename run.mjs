@@ -8,6 +8,13 @@ import { tick } from './keeper.mjs';
 
 const arg = (process.argv[2] || 'auto').toLowerCase();
 
+function describe(e) {
+  const parts = [e.message];
+  let c = e.cause;
+  while (c) { parts.push([c.code, c.message].filter(Boolean).join(' ') || String(c)); c = c.cause; }
+  return parts.join(' <- ');
+}
+
 if (arg === 'loop') {
   const everyMs = Math.max(15, Number(process.env.TICK_SECONDS || 60)) * 1000;
   console.log('keeper loop every ' + everyMs / 1000 + 's');
@@ -21,7 +28,7 @@ if (arg === 'loop') {
     await tick(process.env, console.log, arg);
     process.exit(0);
   } catch (e) {
-    console.error('tick failed: ' + e.message);
+    console.error('tick failed: ' + describe(e));
     process.exit(1);
   }
 }
