@@ -2,8 +2,8 @@ name: instabox-keeper
 
 on:
   schedule:
-    - cron: '*/10 * * * *'   # lease: keeps the 30-minute idle pause off
-    - cron: '5 * * * *'      # cycle: hourly suspend/resume, resets the 120-minute run clock
+    - cron: '*/5 * * * *'    # lease: keeps the 30-minute idle pause off (also self-heals a paused box)
+    - cron: '7 * * * *'      # cycle: hourly suspend/resume, resets the 120-minute run clock
     - cron: '5 3 1 * *'      # heartbeat: monthly commit, stops GitHub disabling the schedule after 60 idle days
   workflow_dispatch:
     inputs:
@@ -31,7 +31,7 @@ jobs:
           node-version: '24'
 
       - name: lease
-        if: github.event.schedule == '*/10 * * * *' || (github.event_name == 'workflow_dispatch' && github.event.inputs.mode != 'cycle')
+        if: github.event.schedule == '*/5 * * * *' || (github.event_name == 'workflow_dispatch' && github.event.inputs.mode != 'cycle')
         run: node run.mjs lease
         env:
           INSTABOX_API_KEY: ${{ secrets.INSTABOX_API_KEY }}
@@ -39,7 +39,7 @@ jobs:
           LEASE_TTL: '3600'
 
       - name: cycle
-        if: github.event.schedule == '5 * * * *' || (github.event_name == 'workflow_dispatch' && github.event.inputs.mode == 'cycle')
+        if: github.event.schedule == '7 * * * *' || (github.event_name == 'workflow_dispatch' && github.event.inputs.mode == 'cycle')
         run: node run.mjs cycle
         env:
           INSTABOX_API_KEY: ${{ secrets.INSTABOX_API_KEY }}
