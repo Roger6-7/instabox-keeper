@@ -1,0 +1,56 @@
+name: instabox-keeper
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'   # lease: keeps the 30-minute idle pause off
+    - cron: '5 * * * *'      # cycle: hourly suspend/resume, resets the 120-minute run clock
+    - cron: '5 3 1 * *'      # heartbeat: monthly commit, stops GitHub disabling the schedule after 60 idle days
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'lease | cycle'
+        required: false
+        default: 'lease'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: instabox-keeper
+  cancel-in-progress: false
+
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: lease
+        if: github.event.schedule == '*/10 * * * *' || (github.event_name == 'workflow_dispatch' && github.event.inputs.mode != 'cycle')
+        run: node run.mjs lease
+        env:
+          INSTABOX_API_KEY: ${{ secrets.INSTABOX_API_KEY }}
+          MACHINE_ID: ${{ secrets.MACHINE_ID }}
+          LEASE_TTL: '3600'
+
+      - name: cycle
+        if: github.event.schedule == '5 * * * *' || (github.event_name == 'workflow_dispatch' && github.event.inputs.mode == 'cycle')
+        run: node run.mjs cycle
+        env:
+          INSTABOX_API_KEY: ${{ secrets.INSTABOX_API_KEY }}
+          MACHINE_ID: ${{ secrets.MACHINE_ID }}
+
+      - name: heartbeat
+        if: github.event.schedule == '5 3 1 * *'
+        run: |
+          date -u +%FT%TZ > .heartbeat
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .heartbeat
+          git commit -m "heartbeat" || true
+          git push || true
